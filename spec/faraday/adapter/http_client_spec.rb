@@ -24,42 +24,40 @@ RSpec.describe Faraday::Adapter::HTTPClient do
 
   context 'SSL Configuration' do
     let(:adapter) { described_class.new }
-    let(:ssl_options) { {} }
+    let(:ssl_options) { Faraday::SSLOptions.new }
     let(:env) { { url: URI.parse('https://example.com'), ssl: ssl_options } }
 
-    it 'configures SSL when URL scheme is https' do
-      expect(Faraday::HTTPClient::SSLConfigurator).to receive(:configure)
+    it 'reuses the default cert store across connections' do
+      first = adapter.build_connection(env).ssl_config.cert_store
+      second = adapter.build_connection(env).ssl_config.cert_store
+      expect(second).to equal(first)
+    end
+
+    it 'does not reset connections when building again with the same options' do
+      client = adapter.build_connection(env)
+      expect(client).not_to receive(:reset_all)
       adapter.build_connection(env)
+    end
+
+    it 'keeps the HTTPClient default ciphers when none are given' do
+      client = adapter.build_connection(env)
+      expect(client.ssl_config.ciphers).to eq(HTTPClient::SSLConfig::CIPHERS_DEFAULT)
     end
 
     it 'skips SSL configuration when URL scheme is not https' do
+      ssl_options.verify = false
       env[:url] = URI.parse('http://example.com')
-      expect(Faraday::HTTPClient::SSLConfigurator).not_to receive(:configure)
-      adapter.build_connection(env)
+      client = adapter.build_connection(env)
+      expect(client.ssl_config.verify_mode).not_to eq(OpenSSL::SSL::VERIFY_NONE)
     end
 
-    it 'skips SSL configuration when ssl options are not present' do
-      env.delete(:ssl)
-      expect(Faraday::HTTPClient::SSLConfigurator).not_to receive(:configure)
-      adapter.build_connection(env)
-    end
-
-    it 'passes SSL options to configurator' do
-      ssl_options.merge!(
-        verify: true,
-        ca_file: '/path/to/ca.pem',
-        client_cert: 'cert',
-        client_key: 'key',
-        verify_depth: 5,
-        ciphers: ['TLS_AES_256_GCM_SHA384']
-      )
-
-      expect(Faraday::HTTPClient::SSLConfigurator).to receive(:configure) do |client, ssl|
-        expect(client).to be_a(HTTPClient)
-        expect(ssl).to eq(ssl_options)
+    if Faraday::SSLOptions.members.include?(:ciphers)
+      it 'sets the given ciphers' do
+        ciphers = ['ECDHE-RSA-AES256-GCM-SHA384']
+        ssl_options.ciphers = ciphers
+        client = adapter.build_connection(env)
+        expect(client.ssl_config.ciphers).to eq(ciphers)
       end
-
-      adapter.build_connection(env)
     end
   end
 

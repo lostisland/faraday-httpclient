@@ -45,7 +45,7 @@ conn = Faraday.new(
     client_cert: client_cert,        # client certificate
     client_key: client_key,         # client private key
     verify_depth: 5,                # verification depth
-    ciphers: ['TLS_AES_256_GCM_SHA384']  # supported in Faraday 2.11.0+
+    ciphers: ['ECDHE-RSA-AES256-GCM-SHA384'] # supported in Faraday 2.11.0+
   }
 ) do |f|
   f.adapter :httpclient
@@ -68,7 +68,7 @@ The adapter supports various SSL configuration options through Faraday's SSL opt
 
 ### Faraday 2.11.0+ SSL Options
 
-- `ciphers`: Array of cipher suite names to configure allowed SSL/TLS cipher suites
+- `ciphers`: OpenSSL cipher list (string or array of names) restricting the allowed cipher suites. This only affects TLS 1.2 and below; TLS 1.3 suites (e.g. `TLS_AES_256_GCM_SHA384`) are configured separately by OpenSSL and are rejected here. When omitted, HTTPClient's default cipher list is used.
 
 When using SSL verification (the default), the adapter will use system CA certificates. You can customize this by providing a `ca_file`, `ca_path`, or `cert_store`.
 
