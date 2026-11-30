@@ -97,11 +97,12 @@ module Faraday
         ssl_config.verify_mode = ssl_verify_mode(ssl)
         ssl_config.cert_store = ssl_cert_store(ssl)
 
-        ssl_config.add_trust_ca ssl[:ca_file] if ssl[:ca_file]
-        ssl_config.add_trust_ca ssl[:ca_path] if ssl[:ca_path]
+        [ssl[:ca_file], ssl[:ca_path]].compact.each { |ca| ssl_config.add_trust_ca ca }
         ssl_config.client_cert = ssl[:client_cert] if ssl[:client_cert]
         ssl_config.client_key = ssl[:client_key] if ssl[:client_key]
         ssl_config.verify_depth = ssl[:verify_depth] if ssl[:verify_depth]
+        # SSLOptions#ciphers only exists in Faraday 2.11.0+; older versions raise NoMethodError on ssl[:ciphers].
+        ssl_config.ciphers = ssl[:ciphers] if ssl.respond_to?(:ciphers) && ssl[:ciphers]
       end
 
       # @param req [Hash]

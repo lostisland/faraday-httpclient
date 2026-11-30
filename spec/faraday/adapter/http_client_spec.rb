@@ -22,6 +22,45 @@ RSpec.describe Faraday::Adapter::HTTPClient do
     expect(client.ssl_config.timeout).to eq(25)
   end
 
+  context 'SSL Configuration' do
+    let(:adapter) { described_class.new }
+    let(:ssl_options) { Faraday::SSLOptions.new }
+    let(:env) { { url: URI.parse('https://example.com'), ssl: ssl_options } }
+
+    it 'reuses the default cert store across connections' do
+      first = adapter.build_connection(env).ssl_config.cert_store
+      second = adapter.build_connection(env).ssl_config.cert_store
+      expect(second).to equal(first)
+    end
+
+    it 'does not reset connections when building again with the same options' do
+      client = adapter.build_connection(env)
+      expect(client).not_to receive(:reset_all)
+      adapter.build_connection(env)
+    end
+
+    it 'keeps the HTTPClient default ciphers when none are given' do
+      client = adapter.build_connection(env)
+      expect(client.ssl_config.ciphers).to eq(HTTPClient::SSLConfig::CIPHERS_DEFAULT)
+    end
+
+    it 'skips SSL configuration when URL scheme is not https' do
+      ssl_options.verify = false
+      env[:url] = URI.parse('http://example.com')
+      client = adapter.build_connection(env)
+      expect(client.ssl_config.verify_mode).not_to eq(OpenSSL::SSL::VERIFY_NONE)
+    end
+
+    if Faraday::SSLOptions.members.include?(:ciphers)
+      it 'sets the given ciphers' do
+        ciphers = ['ECDHE-RSA-AES256-GCM-SHA384']
+        ssl_options.ciphers = ciphers
+        client = adapter.build_connection(env)
+        expect(client.ssl_config.ciphers).to eq(ciphers)
+      end
+    end
+  end
+
   context 'Options' do
     let(:request) { Faraday::RequestOptions.new }
     let(:env) { { request: request } }
